@@ -61,6 +61,82 @@ do
     assert_eq(remaining_text(state, now), '10:00', 'pad sa 3 na 2 uskladi na 10:00')
 end
 
+do
+    local state = logic.new_heist()
+    local signals = logic.heist_signals(state, 1000)
+    assert_eq(signals.bank, true, 'pocetno stanje: banka je moguca')
+    assert_eq(signals.jewelry, true, 'pocetno stanje: zlatara je moguca')
+    assert_eq(signals.port, true, 'pocetno stanje: port je moguc')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    local signals = logic.heist_signals(state, now)
+    assert_eq(signals.bank, false, '/bsrob banka sakrije banku')
+    assert_eq(signals.jewelry, false, '/bsrob banka sakrije zlataru na 10 minuta')
+    assert_eq(signals.port, false, '/bsrob banka sakrije port na 5 minuta')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'zlatara', now)
+    local signals = logic.heist_signals(state, now)
+    assert_eq(signals.jewelry, false, '/bsrob zlatara sakrije zlataru')
+    assert_eq(signals.bank, false, '/bsrob zlatara sakrije banku na 10 minuta')
+    assert_eq(signals.port, false, '/bsrob zlatara sakrije port na 5 minuta')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    local signals = logic.heist_signals(state, now + 5 * 60)
+    assert_eq(signals.port, true, 'posle 5 minuta port se vrati')
+    assert_eq(signals.bank, false, 'posle 5 minuta banka ostaje sakrivena')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    local signals = logic.heist_signals(state, now + 10 * 60)
+    assert_eq(signals.jewelry, true, 'posle 10 minuta od banke zlatara se vrati')
+    assert_eq(signals.bank, false, 'posle 10 minuta banka ostaje sakrivena')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    local signals = logic.heist_signals(state, now + 30 * 60)
+    assert_eq(signals.bank, true, 'posle 30 minuta banka se vrati')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    logic.start_heist(state, 'zlatara', now + 11 * 60)
+    local signals = logic.heist_signals(state, now + 11 * 60 + 4 * 60)
+    assert_eq(signals.port, false, 'druga pljacka drzi port sakriven 5 minuta od poslednje')
+    signals = logic.heist_signals(state, now + 11 * 60 + 5 * 60)
+    assert_eq(signals.port, true, 'port se vrati 5 minuta posle poslednje pljacke')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    logic.reset_heist(state)
+    local signals = logic.heist_signals(state, now)
+    assert_eq(signals.bank, true, '/bsrob reset vrati banku')
+    assert_eq(signals.jewelry, true, '/bsrob reset vrati zlataru')
+    assert_eq(signals.port, true, '/bsrob reset vrati port')
+end
+
 print('')
 print(string.format('Proslo: %d  Palo: %d', passed, failed))
 
