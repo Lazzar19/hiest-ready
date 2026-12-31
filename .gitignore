@@ -8,7 +8,7 @@ moonloader/*.log
 PLAN.md
 
 moonloader/config/
-**/bs_tajmeri_state.txt
+**/heist_ready.ini
 
 
 chatlog.txt
