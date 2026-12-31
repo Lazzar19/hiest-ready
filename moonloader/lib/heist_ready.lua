@@ -1,6 +1,9 @@
 local M = {}
 
 M.STAR_SECONDS = 5 * 60
+M.BANK_SECONDS = 30 * 60
+M.CROSS_SECONDS = 10 * 60
+M.PORT_SECONDS = 5 * 60
 
 function M.new_wanted()
     return {
@@ -56,6 +59,68 @@ function M.update_wanted(state, stars, now)
     end
 
     return state
+end
+
+function M.new_heist()
+    return {
+        bank_started_at = nil,
+        jewelry_started_at = nil,
+        last_started_at = nil
+    }
+end
+
+function M.start_heist(state, location, now)
+    if location == 'banka' then
+        state.bank_started_at = now
+    elseif location == 'zlatara' then
+        state.jewelry_started_at = now
+    else
+        return false
+    end
+
+    state.last_started_at = now
+    return true
+end
+
+function M.reset_heist(state)
+    state.bank_started_at = nil
+    state.jewelry_started_at = nil
+    state.last_started_at = nil
+    return state
+end
+
+local function still_blocked(started_at, duration, now)
+    return started_at ~= nil and now < started_at + duration
+end
+
+function M.heist_signals(state, now)
+    local bank_ready = true
+    local jewelry_ready = true
+    local port_ready = true
+
+    if still_blocked(state.bank_started_at, M.BANK_SECONDS, now) then
+        bank_ready = false
+    end
+    if still_blocked(state.bank_started_at, M.CROSS_SECONDS, now) then
+        jewelry_ready = false
+    end
+
+    if still_blocked(state.jewelry_started_at, M.BANK_SECONDS, now) then
+        jewelry_ready = false
+    end
+    if still_blocked(state.jewelry_started_at, M.CROSS_SECONDS, now) then
+        bank_ready = false
+    end
+
+    if still_blocked(state.last_started_at, M.PORT_SECONDS, now) then
+        port_ready = false
+    end
+
+    return {
+        bank = bank_ready,
+        jewelry = jewelry_ready,
+        port = port_ready
+    }
 end
 
 return M
