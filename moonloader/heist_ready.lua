@@ -7,6 +7,11 @@ local overlay_font = nil
 local overlay_visible = true
 local wanted_state = logic.new_wanted()
 local heist_state = logic.new_heist()
+local chat_candidates = {}
+local chatlog_path = nil
+local chatlog_pos = 0
+local use_chatlog = false
+local last_chatlog_poll = 0
 
 local function current_overlay_lines()
     local lines = {}
@@ -56,6 +61,83 @@ local function trim(text)
     return (tostring(text or ''):gsub('^%s+', ''):gsub('%s+$', ''))
 end
 
+local function remember_candidate(line)
+    table.insert(chat_candidates, line)
+    if #chat_candidates > 15 then
+        table.remove(chat_candidates, 1)
+    end
+end
+
+local function handle_chat_line(line)
+    local location, candidate = logic.parse_heist_event(line)
+    if location then
+        logic.start_heist(heist_state, location, os.time())
+        if location == 'banka' then
+            sampAddChatMessage('heist_ready: prepoznata pljacka banke.', 0xE8C547)
+        else
+            sampAddChatMessage('heist_ready: prepoznata pljacka zlatare.', 0xE8C547)
+        end
+        return
+    end
+
+    if candidate then
+        remember_candidate(logic.normalize_chat_line(line))
+    end
+end
+
+local function resolve_chatlog_path()
+    local home = os.getenv('USERPROFILE') or os.getenv('HOME') or ''
+    return home .. '\\Documents\\GTA San Andreas User Files\\SAMP\\chatlog.txt'
+end
+
+local function init_chatlog()
+    chatlog_path = resolve_chatlog_path()
+    local file = io.open(chatlog_path, 'r')
+    if not file then
+        return
+    end
+
+    file:seek('end')
+    chatlog_pos = file:seek()
+    file:close()
+end
+
+local function poll_chatlog()
+    if not use_chatlog or chatlog_path == nil then
+        return
+    end
+
+    local now = os.clock()
+    if now - last_chatlog_poll < 0.5 then
+        return
+    end
+    last_chatlog_poll = now
+
+    local file = io.open(chatlog_path, 'r')
+    if not file then
+        return
+    end
+
+    file:seek('set', chatlog_pos)
+    for line in file:lines() do
+        handle_chat_line(line)
+    end
+    chatlog_pos = file:seek()
+    file:close()
+end
+
+local function handle_bslog()
+    if #chat_candidates == 0 then
+        sampAddChatMessage('heist_ready: nema kandidata za pljacku.', 0xE8C547)
+        return
+    end
+
+    sampAddChatMessage('heist_ready: kandidati iz chata:', 0xE8C547)
+    for i, line in ipairs(chat_candidates) do
+        sampAddChatMessage(string.format('%d. %s', i, line), 0xE8C547)
+    end
+end
+
 local function handle_bsrob(arg)
     local command = string.lower(trim(arg))
 
@@ -95,11 +177,24 @@ function main()
     overlay_font = renderCreateFont('Arial', 10, 5)
     sampRegisterChatCommand('bstajmer', toggle_overlay)
     sampRegisterChatCommand('bsrob', handle_bsrob)
+    sampRegisterChatCommand('bslog', handle_bslog)
+
+    local sampev_ok, sampev = pcall(require, 'samp.events')
+    if sampev_ok and sampev then
+        function sampev.onServerMessage(_, text)
+            handle_chat_line(text)
+        end
+    else
+        use_chatlog = true
+        init_chatlog()
+    end
+
     sampAddChatMessage('heist_ready: skripta je ucitana.', 0xE8C547)
 
     while true do
         wait(0)
         logic.update_wanted(wanted_state, storeWantedLevel(PLAYER_HANDLE), os.time())
+        poll_chatlog()
         if overlay_visible then
             draw_overlay()
         end

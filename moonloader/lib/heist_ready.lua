@@ -93,6 +93,62 @@ local function still_blocked(started_at, duration, now)
     return started_at ~= nil and now < started_at + duration
 end
 
+local HEIST_CITIES = {
+    Beogradu = true,
+    Sarajevu = true,
+    Zagrebu = true
+}
+
+function M.normalize_chat_line(line)
+    local text = tostring(line or '')
+    text = text:gsub('\r', '')
+    text = text:gsub('^%[%d%d:%d%d:%d%d%]%s*', '')
+    text = text:gsub('%{%x%x%x%x%x%x%}', '')
+    text = text:gsub('^%s+', ''):gsub('%s+$', '')
+    return text
+end
+
+function M.is_player_chat(line)
+    local text = M.normalize_chat_line(line)
+    if text:match('^%[') then
+        return false
+    end
+    if text:match('^[^:]+:%s') then
+        return true
+    end
+    return false
+end
+
+function M.parse_heist_event(line)
+    local text = M.normalize_chat_line(line)
+    if text == '' or M.is_player_chat(text) then
+        return nil, false
+    end
+
+    local bank_city = text:match('^%[VESTI IZ MINISTARSTVA%] U toku je pljacka banke u (%a+)%. Molimo gradjane da se udalje!$')
+    if bank_city and HEIST_CITIES[bank_city] then
+        return 'banka', false
+    end
+
+    local jewelry_city = text:match('^%[VESTI IZ MINISTARSTVA%] U toku je pljacka zlatar[ae] u (%a+)%.')
+    if jewelry_city and HEIST_CITIES[jewelry_city] then
+        return 'zlatara', false
+    end
+
+    if text:match('^%[VANREDNE VESTI%] Banka je opljackana, ukradeno je %$%d+!$') then
+        return nil, false
+    end
+    if text:match('^%[VANREDNE VESTI%] Zlatara je opljackana, ukradeno je 950 grama zlata!$') then
+        return nil, false
+    end
+
+    local candidate = text:find('VESTI IZ MINISTARSTVA', 1, true)
+        or text:find('VANREDNE VESTI', 1, true)
+        or text:find('pljacka', 1, true)
+        or text:find('opljackana', 1, true)
+    return nil, candidate ~= nil
+end
+
 function M.heist_signals(state, now)
     local bank_ready = true
     local jewelry_ready = true
