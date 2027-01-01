@@ -137,6 +137,45 @@ do
     assert_eq(signals.port, true, '/bsrob reset vrati port')
 end
 
+do
+    local location = logic.parse_heist_event('[VESTI IZ MINISTARSTVA] U toku je pljacka banke u Zagrebu. Molimo gradjane da se udalje!')
+    assert_eq(location, 'banka', 'pocetak pljacke banke u Zagrebu')
+    location = logic.parse_heist_event('[VESTI IZ MINISTARSTVA] U toku je pljacka banke u Beogradu. Molimo gradjane da se udalje!')
+    assert_eq(location, 'banka', 'pocetak pljacke banke u Beogradu')
+    location = logic.parse_heist_event('[VESTI IZ MINISTARSTVA] U toku je pljacka banke u Sarajevu. Molimo gradjane da se udalje!')
+    assert_eq(location, 'banka', 'pocetak pljacke banke u Sarajevu')
+end
+
+do
+    local location = logic.parse_heist_event('[12:00:00] [VESTI IZ MINISTARSTVA] U toku je pljacka banke u Zagrebu. Molimo gradjane da se udalje!')
+    assert_eq(location, 'banka', 'chatlog vreme ne smeta prepoznavanju banke')
+end
+
+do
+    local location = logic.parse_heist_event('[VANREDNE VESTI] Banka je opljackana, ukradeno je $151515!')
+    assert_eq(location, nil, 'kraj pljacke banke ne pokrece tajmer')
+    location = logic.parse_heist_event('[VANREDNE VESTI] Zlatara je opljackana, ukradeno je 950 grama zlata!')
+    assert_eq(location, nil, 'kraj pljacke zlatara ne pokrece tajmer')
+end
+
+do
+    local location = logic.parse_heist_event('Igrac_Test[12]: [VESTI IZ MINISTARSTVA] U toku je pljacka banke u Zagrebu. Molimo gradjane da se udalje!')
+    assert_eq(location, nil, 'poruka igraca ne pokrece tajmer')
+    location = logic.parse_heist_event('Igrac_Test: hajde pljacka banke')
+    assert_eq(location, nil, 'obicna poruka igraca ne pokrece tajmer')
+end
+
+do
+    local location = logic.parse_heist_event('[VESTI IZ MINISTARSTVA] U toku je pljacka zlatare u Zagrebu. Molimo gradjane da se udalje!')
+    assert_eq(location, 'zlatara', 'ocekivani pocetak pljacke zlatara')
+end
+
+do
+    local location, candidate = logic.parse_heist_event('[VESTI IZ MINISTARSTVA] Policija je izasla na teren.')
+    assert_eq(location, nil, 'nepoznata vest ne pokrece tajmer')
+    assert_eq(candidate, true, 'nepoznata vest ide u /bslog kandidate')
+end
+
 print('')
 print(string.format('Proslo: %d  Palo: %d', passed, failed))
 
