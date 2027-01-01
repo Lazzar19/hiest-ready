@@ -12,6 +12,7 @@ local chatlog_path = nil
 local chatlog_pos = 0
 local use_chatlog = false
 local last_chatlog_poll = 0
+local state_path = nil
 
 local function current_overlay_lines()
     local lines = {}
@@ -68,10 +69,42 @@ local function remember_candidate(line)
     end
 end
 
+local function save_heist_state()
+    if state_path == nil then
+        return
+    end
+
+    local file = io.open(state_path, 'w')
+    if not file then
+        return
+    end
+
+    file:write(logic.encode_heist_state(heist_state))
+    file:close()
+end
+
+local function load_heist_state()
+    local dir = getWorkingDirectory() .. '\\config'
+    if not doesDirectoryExist(dir) then
+        createDirectory(dir)
+    end
+
+    state_path = dir .. '\\heist_ready.ini'
+    local file = io.open(state_path, 'r')
+    if not file then
+        return
+    end
+
+    local text = file:read('*a')
+    file:close()
+    heist_state = logic.decode_heist_state(text)
+end
+
 local function handle_chat_line(line)
     local location, candidate = logic.parse_heist_event(line)
     if location then
         logic.start_heist(heist_state, location, os.time())
+        save_heist_state()
         if location == 'banka' then
             sampAddChatMessage('heist_ready: prepoznata pljacka banke.', 0xE8C547)
         else
@@ -143,6 +176,7 @@ local function handle_bsrob(arg)
 
     if command == 'banka' or command == 'zlatara' then
         logic.start_heist(heist_state, command, os.time())
+        save_heist_state()
         if command == 'banka' then
             sampAddChatMessage('heist_ready: tajmer pljacke banke je pokrenut.', 0xE8C547)
         else
@@ -153,6 +187,7 @@ local function handle_bsrob(arg)
 
     if command == 'reset' then
         logic.reset_heist(heist_state)
+        save_heist_state()
         sampAddChatMessage('heist_ready: signali za pljacku i port su vraceni.', 0xE8C547)
         return
     end
@@ -175,6 +210,7 @@ function main()
     end
 
     overlay_font = renderCreateFont('Arial', 10, 5)
+    load_heist_state()
     sampRegisterChatCommand('bstajmer', toggle_overlay)
     sampRegisterChatCommand('bsrob', handle_bsrob)
     sampRegisterChatCommand('bslog', handle_bslog)
