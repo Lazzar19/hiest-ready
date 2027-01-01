@@ -176,6 +176,39 @@ do
     assert_eq(candidate, true, 'nepoznata vest ide u /bslog kandidate')
 end
 
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    local loaded = logic.decode_heist_state(logic.encode_heist_state(state))
+    local signals = logic.heist_signals(loaded, now + 60)
+    assert_eq(loaded.bank_started_at, now, 'sacuvano vreme banke se ucita')
+    assert_eq(signals.bank, false, 'posle ucitavanja banka ostaje sakrivena')
+    assert_eq(signals.jewelry, false, 'posle ucitavanja zlatara ostaje sakrivena')
+    assert_eq(signals.port, false, 'posle ucitavanja port ostaje sakriven')
+end
+
+do
+    local state = logic.new_heist()
+    local now = 1000
+    logic.start_heist(state, 'banka', now)
+    local loaded = logic.decode_heist_state(logic.encode_heist_state(state))
+    local signals = logic.heist_signals(loaded, now + 5 * 60)
+    assert_eq(signals.port, true, 'posle ucitavanja port se vrati kad istekne 5 minuta')
+    signals = logic.heist_signals(loaded, now + 10 * 60)
+    assert_eq(signals.jewelry, true, 'posle ucitavanja zlatara se vrati kad istekne 10 minuta')
+    signals = logic.heist_signals(loaded, now + 30 * 60)
+    assert_eq(signals.bank, true, 'posle ucitavanja banka se vrati kad istekne 30 minuta')
+end
+
+do
+    local loaded = logic.decode_heist_state('')
+    local signals = logic.heist_signals(loaded, 1000)
+    assert_eq(signals.bank, true, 'prazan fajl ostavlja banku mogucu')
+    assert_eq(signals.jewelry, true, 'prazan fajl ostavlja zlataru mogucu')
+    assert_eq(signals.port, true, 'prazan fajl ostavlja port moguc')
+end
+
 print('')
 print(string.format('Proslo: %d  Palo: %d', passed, failed))
 
