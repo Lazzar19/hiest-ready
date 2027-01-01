@@ -149,6 +149,48 @@ function M.parse_heist_event(line)
     return nil, candidate ~= nil
 end
 
+local function encode_timestamp(value)
+    if value == nil then
+        return ''
+    end
+    return tostring(value)
+end
+
+local function decode_timestamp(value)
+    if value == nil or value == '' then
+        return nil
+    end
+    return tonumber(value)
+end
+
+function M.encode_heist_state(state)
+    return table.concat({
+        'bank_started_at=' .. encode_timestamp(state.bank_started_at),
+        'jewelry_started_at=' .. encode_timestamp(state.jewelry_started_at),
+        'last_started_at=' .. encode_timestamp(state.last_started_at)
+    }, '\n') .. '\n'
+end
+
+function M.decode_heist_state(text)
+    local state = M.new_heist()
+    if text == nil or text == '' then
+        return state
+    end
+
+    for line in string.gmatch(text, '[^\r\n]+') do
+        local key, value = line:match('^([%w_]+)=(.*)$')
+        if key == 'bank_started_at' then
+            state.bank_started_at = decode_timestamp(value)
+        elseif key == 'jewelry_started_at' then
+            state.jewelry_started_at = decode_timestamp(value)
+        elseif key == 'last_started_at' then
+            state.last_started_at = decode_timestamp(value)
+        end
+    end
+
+    return state
+end
+
 function M.heist_signals(state, now)
     local bank_ready = true
     local jewelry_ready = true
